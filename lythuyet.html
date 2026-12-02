@@ -77,6 +77,10 @@ var $=document.getElementById("app"),S={view:"home",mode:"study",shuffle:false,c
 function load(k,d){try{var v=localStorage.getItem(k);if(v)return JSON.parse(v)||d}catch(e){}return d}
 S.best=load("lsd-best",{});S.wrong=load("lsd-wrong",{});
 function save(){try{localStorage.setItem("lsd-best",JSON.stringify(S.best));localStorage.setItem("lsd-wrong",JSON.stringify(S.wrong))}catch(e){}}
+function saveProg(){try{if(S.view!="quiz")return;localStorage.setItem("lsd-prog",JSON.stringify({ch:S.ch,retry:S.retry,mode:S.mode,order:S.order,ans:S.ans,i:S.i,el:Date.now()-S.t0}))}catch(e){}}
+function clearProg(){try{localStorage.removeItem("lsd-prog")}catch(e){}}
+function getProg(){try{var p=JSON.parse(localStorage.getItem("lsd-prog"));if(p&&p.order&&p.ans&&p.order.length==p.ans.length&&DATA[p.ch])return p}catch(e){}return null}
+function resume(){var p=getProg();if(!p)return;S.ch=p.ch;S.retry=p.retry;S.mode=p.mode;S.order=p.order;S.ans=p.ans;S.i=Math.min(p.i,p.order.length-1);S.t0=Date.now()-p.el;S.view="quiz";quiz()}
 function wl(c){return S.wrong[c]||[]}
 function mark(p,right){var c=S.ch,qi=S.order[p],l=wl(c).filter(function(x){return x!=qi});if(!right)l.push(qi);S.wrong[c]=l}
 var st=document.createElement("style");
@@ -88,6 +92,9 @@ function noKey(n){return DATA[n].filter(function(q){return q[2]<0}).length}
 function home(){
   clearInterval(tm);S.view="home";
   var h='<button class="btn theme" id="th" aria-label="Đổi giao diện sáng hoặc tối">Sáng/Tối</button><h1>Ôn thi trắc nghiệm Lịch sử Đảng Cộng sản Việt Nam</h1><p class="sub">700 câu, chia thành 7 chương, mỗi chương 100 câu.</p><button class="btn main" id="tr" style="margin:0 0 18px">Xem sơ đồ cây lý thuyết</button>';
+  var pg=getProg();
+if(pg){var dn=pg.ans.filter(function(x){return x>=0}).length;
+h+='<div class="note" style="margin:0 0 18px"><b>Bạn đang làm dở:</b> Chương '+(pg.ch+1)+(pg.retry?" (câu sai)":"")+', câu '+(pg.i+1)+'/'+pg.order.length+' (đã làm '+dn+').<div class="tools"><button class="btn main" id="rs">Làm tiếp</button><button class="btn" id="rd">Bỏ bài này</button></div></div>'}
   h+='<div class="seg" role="group" aria-label="Chế độ"><button aria-pressed="'+(S.mode=="study")+'" data-m="study">Ôn tập</button><button aria-pressed="'+(S.mode=="exam")+'" data-m="exam">Thi thử</button></div>';
   h+='<p class="hint">'+(S.mode=="study"?"Chọn đáp án là biết đúng sai ngay, kèm đáp án đúng.":"Làm hết rồi nộp bài mới thấy điểm và đáp án.")+'</p>';
   h+='<label class="chk"><input type="checkbox" id="sh"'+(S.shuffle?" checked":"")+'> Trộn thứ tự câu hỏi</label><div class="list">';
@@ -100,6 +107,8 @@ function home(){
   $.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){start(+b.dataset.c,false)}});
   $.querySelectorAll("[data-r]").forEach(function(b){b.onclick=function(){start(+b.dataset.r,true)}});
   $.querySelector("#tr").onclick=theory;
+  var rs=$.querySelector("#rs");if(rs)rs.onclick=resume;
+var rd=$.querySelector("#rd");if(rd)rd.onclick=function(){clearProg();home()};
   $.querySelector("#th").onclick=function(){var r=document.documentElement,d=r.getAttribute("data-theme");var dark=d?d=="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.setAttribute("data-theme",dark?"light":"dark")};
 }
 function start(c,retry){
@@ -111,6 +120,7 @@ function start(c,retry){
 var tm;
 function quiz(){
   clearInterval(tm);
+  saveProg();
     var N=S.order.length,qi=S.order[S.i],q=DATA[S.ch][qi],a=S.ans[S.i],study=S.mode=="study",show=study&&a>=0;
   var done=S.ans.filter(function(x){return x>=0}).length;
   var h='<div class="bar"><div class="top"><span><button class="btn" id="hm0">Home</button>Chương '+(S.ch+1)+(S.retry?" · Câu sai":"")+' · Câu '+(S.i+1)+'/'+N+'</span><span>Đã làm '+done+'/'+N+' · <span id="tm">'+fmt(Date.now()-S.t0)+'</span></span></div><div class="prog"><i style="width:'+(done*100/N)+'%"></i></div></div>';  h+='<p class="q">'+esc(q[0])+'</p>';
@@ -122,7 +132,6 @@ function quiz(){
   h+='<div class="nav"><button class="btn" id="pv"'+(S.i==0?" disabled":"")+'>Câu trước</button><button class="btn" id="gr">Danh sách câu</button>'+(S.i==N-1?'<button class="btn main" id="sb">Nộp bài</button>':'<button class="btn main" id="nx">Câu sau</button>')+'</div><div id="gw"></div>';
   $.innerHTML=h;
     $.querySelector("#hm0").onclick=function(){
-    if(S.mode=="exam"&&done>0&&!confirm("Thoát về trang chủ? Bài thi thử đang làm sẽ không được lưu."))return;
     home()};
   $.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){
     if(S.mode=="study"&&S.ans[S.i]>=0)return;
@@ -143,6 +152,7 @@ function finish(){
   var N=S.order.length,un=S.ans.filter(function(x){return x<0}).length;
   if(un&&!confirm("Còn "+un+" câu chưa làm. Nộp bài luôn?"))return;
   clearInterval(tm);
+  clearProg();
   var ok=0,tot=0,wrong=[];
   S.order.forEach(function(oi,p){var q=DATA[S.ch][oi];if(q[2]<0)return;tot++;
     if(S.ans[p]==q[2])ok++;else wrong.push(p);
