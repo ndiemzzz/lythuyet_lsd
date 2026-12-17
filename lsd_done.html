@@ -48,4 +48,45 @@ if(V.wr){V.got[i]=x;if(ok)delete S.w[c][i]}else{S.a[c][i]=x;if(!ok)S.w[c][i]=1}
 save();return quiz()}
 scrollTo(0,0)};
 home();
-</script></body></html>
+</script><style>.t{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px}.t input{accent-color:var(--red);width:17px;height:17px;vertical-align:-3px}</style>
+<script>
+/* Chế độ tráo câu hỏi và đáp án */
+D.forEach(c=>c.q.forEach(([,o])=>{if(o[3]&&o[3].startsWith('cho” ')){o[2]+=' - cho”';o[3]=o[3].slice(5)}}));
+if(!S.o||S.o.length!=D.length)S.o=D.map(()=>({}));
+const mix=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const order=c=>S.o[c].q||[...D[c].q.keys()];
+const next=c=>Math.max(0,order(c).findIndex(i=>!(i in S.a[c])));
+/* Câu có đáp án kiểu "Cả A, B, C" giữ nguyên thứ tự */
+const fixed=o=>o.some(t=>/^(Cả (A\b|ba )|Tất cả các phương án)/i.test(t));
+const perm=(c,i,st)=>{const o=D[c].q[i][1];return !st||fixed(o)?[...o.keys()]:st[i]||(st[i]=mix(o.length))};
+const clean=t=>t.replace(/ GỢI Ý ĐÁP ÁN/,'').replace(/(\S)[A-D]\. .*$/,'$1');
+const tog=(k,c,t)=>`<label><input type="checkbox" data-t="${k}:${c}" ${S.o[c][k]?'checked':''}> ${t}</label>`;
+
+home=function(){V=null;
+m.innerHTML=`<h1>Ôn thi Lịch sử Đảng</h1><p>${D.reduce((n,c)=>n+c.q.length,0)} câu trắc nghiệm, chia theo ${D.length} chương. Tiến độ được lưu trên trình duyệt này.</p>`+D.map((c,i)=>{const d=len(S.a[i]),w=len(S.w[i]),n=c.q.length;
+return `<section><h2>${c.t}</h2><div class="t">${tog('q',i,'Tráo câu hỏi')}${tog('o',i,'Tráo đáp án')}</div><progress max="${n}" value="${d}"></progress><p>Đã làm ${d}/${n}, đúng ${right(i)}, còn sai ${w}</p><div class="row l">${btn(d==0?'Bắt đầu':d<n?'Làm tiếp câu '+(next(i)+1):'Xem kết quả',d<n?'go:'+i:'end:'+i,'pri')}${btn('Làm lại câu sai ('+w+')','wr:'+i,'',!w)}${d?btn(ask==i?'Bấm lần nữa để xoá':'Làm lại từ đầu','rs:'+i):''}</div></section>`}).join('')};
+
+quiz=function(){const{c,list,p,wr}=V,i=list[p],[q,o,ans]=D[c].q[i],pick=wr?V.got[i]:S.a[c][i],done=pick!==undefined,pm=perm(c,i,wr?V.pm:S.o[c].o);save();
+m.innerHTML=`<div class="row">${btn('🏠 Home','home')}<span>${wr?'Câu sai':'Chương '+(c+1)}: ${p+1}/${list.length}</span></div><progress max="${list.length}" value="${p+1}"></progress><div class="q">Câu ${S.o[c].q?p+1:i+1}. ${esc(clean(q))}</div>`+
+pm.map((j,k)=>`<button class="o ${done?(j==ans?'ok':j==pick?'no':''):''}" data-a="pk:${j}" ${done?'disabled':''}>${'ABCD'[k]}. ${esc(clean(o[j]))}${done&&j==ans?' ✓':done&&j==pick?' ✗':''}</button>`).join('')+
+`<p aria-live="polite">${done?(pick==ans?'Chính xác.':'Chưa đúng. Đáp án là '+'ABCD'[pm.indexOf(ans)]+'.'):''}</p><div class="row">${btn('Câu trước','mv:-1','',!p)}${p+1<list.length?btn('Câu tiếp theo','mv:1','pri'):btn('Xem kết quả','end:'+c,'pri')}</div>`};
+
+m.onclick=e=>{const b=e.target.closest('button');if(!b)return;let[a,x]=b.dataset.a.split(':');x=+x;
+const was=ask;ask=-1;
+if(a=='home')return home();
+if(a=='end')return end(x);
+if(a=='rs'){if(was!=x)ask=x;else{S.a[x]={};S.w[x]={};if(S.o[x].q)S.o[x].q=mix(D[x].q.length);if(S.o[x].o)S.o[x].o={};save()}return home()}
+if(a=='go')V={c:x,list:order(x),p:next(x)};
+else if(a=='wr'){const l=Object.keys(S.w[x]).map(Number);V={c:x,wr:1,got:{},pm:S.o[x].o?{}:null,list:S.o[x].q?mix(l.length).map(k=>l[k]):l,p:0}}
+else if(a=='mv')V.p+=x;
+else if(a=='pk'){const{c}=V,i=V.list[V.p],ok=D[c].q[i][2]==x;
+if(V.wr){V.got[i]=x;if(ok)delete S.w[c][i]}else{S.a[c][i]=x;if(!ok)S.w[c][i]=1}
+save()}
+quiz();if(a!='pk')scrollTo(0,0)};
+
+m.onchange=e=>{const t=e.target.dataset.t;if(!t)return;const[k,c]=t.split(':');
+if(e.target.checked)S.o[c][k]=k=='q'?mix(D[c].q.length):{};else delete S.o[c][k];
+save();home();m.querySelector(`[data-t="${t}"]`).focus()};
+home();
+</script>
+</body></html>
